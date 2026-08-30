@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Laravel 判定: artisan があり、composer.json に laravel/framework を含む
+[ -f "$1/artisan" ] && grep -q 'laravel/framework' "$1/composer.json" 2>/dev/null

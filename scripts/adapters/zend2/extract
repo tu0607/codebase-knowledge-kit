@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# ZF2/3 高速抽出（cwd = KB ディレクトリ）: module.config.php のルート定義＋依存エッジを raw/generated/ へ
+exec python3 "$(dirname "$0")/../../scan/php.py" "$1" zend2

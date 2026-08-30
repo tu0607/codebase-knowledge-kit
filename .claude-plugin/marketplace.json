@@ -1,0 +1,14 @@
+{
+  "name": "codebase-knowledge-kit",
+  "description": "codebase-knowledge-kit — コードから仕様 Wiki を生成・公開する kb プラグインの配布 marketplace",
+  "owner": {
+    "name": "tu0607"
+  },
+  "plugins": [
+    {
+      "name": "kb",
+      "source": "./",
+      "description": "プロダクトのソースコードから仕様 Wiki を自動生成・保守し、GitHub Pages で公開する"
+    }
+  ]
+}

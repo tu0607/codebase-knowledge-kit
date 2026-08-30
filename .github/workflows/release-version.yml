@@ -1,0 +1,44 @@
+name: release-version
+
+# キット本体のリリース用 workflow（reusable workflow ではなく、このリポジトリ自身で動く）。
+# `v*` タグ（例: v1.2.0）を push すると:
+#   1. VERSION と .claude-plugin/plugin.json の version をタグの版に同期して main へコミットする
+#   2. メジャータグ（v1）を main の先端へ動かす → 利用側の `uses: …/kb-pages.yml@v1` が新版を指す
+# これによりバージョンの正はタグとなり、VERSION / plugin.json の手動更新は不要になる。
+# （タグは main の先端に打つ前提。scan.sh は VERSION を読んで log に kit 版を記録する）
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  sync-version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main # VERSION の反映先は main（タグそのものではない）
+      - name: VERSION / plugin.json をタグに同期して main へコミットし、メジャータグを動かす
+        run: |
+          ver="${GITHUB_REF_NAME#v}"
+          if ! printf '%s' "$ver" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$'; then
+            echo "::error::タグ名が版として解釈できません: $GITHUB_REF_NAME（例: v0.2.0）"
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          echo "$ver" > VERSION
+          sed -i -E "s/\"version\": *\"[^\"]*\"/\"version\": \"$ver\"/" .claude-plugin/plugin.json
+          if git diff --quiet; then
+            echo "VERSION / plugin.json は既に $ver。コミットなし"
+          else
+            git add VERSION .claude-plugin/plugin.json
+            git commit -m "release: v${ver}（タグから VERSION / plugin.json を自動同期）"
+            git push origin main
+          fi
+          major="v${ver%%.*}"
+          git tag -f "$major" HEAD
+          git push -f origin "$major"
+          echo "メジャータグ $major → $(git rev-parse --short HEAD)"

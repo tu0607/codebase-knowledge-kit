@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Node.js 判定（判定のみ＝専用抽出なし。.stack のヒントとして ingest の参考になる）
+[ -f "$1/package.json" ]

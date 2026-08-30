@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Sinatra 判定: Gemfile に sinatra、または直下の *.rb に require "sinatra"
+grep -Eq "^[[:space:]]*gem[[:space:]]+['\"]sinatra" "$1/Gemfile" 2>/dev/null \
+  || grep -Eq "require[[:space:]]+['\"]sinatra" "$1"/*.rb 2>/dev/null

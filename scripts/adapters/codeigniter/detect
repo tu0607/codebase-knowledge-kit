@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# CodeIgniter 判定: CI4=composer.json の codeigniter4/framework か spark、CI3=system/core/CodeIgniter.php
+grep -q 'codeigniter4/framework' "$1/composer.json" 2>/dev/null \
+  || [ -f "$1/spark" ] || [ -f "$1/system/core/CodeIgniter.php" ]

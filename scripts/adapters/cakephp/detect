@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# CakePHP 判定: composer.json に cakephp/cakephp、または bin/cake
+grep -q 'cakephp/cakephp' "$1/composer.json" 2>/dev/null || [ -f "$1/bin/cake" ]

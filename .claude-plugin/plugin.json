@@ -1,0 +1,8 @@
+{
+  "name": "kb",
+  "version": "0.1.0",
+  "description": "プロダクトのソースコードから仕様 Wiki を自動生成・保守し、GitHub Pages で公開する（codebase-knowledge-kit）",
+  "author": {
+    "name": "tu0607"
+  }
+}

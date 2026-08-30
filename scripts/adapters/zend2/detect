@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Zend Framework 2/3 判定（後継の Laminas MVC 含む）:
+# composer.json の zend-mvc / laminas-mvc、または module/ + config/application.config.php
+grep -Eq 'zendframework/(zendframework|zend-mvc)|laminas/laminas-mvc' "$1/composer.json" 2>/dev/null \
+  || { [ -d "$1/module" ] && [ -f "$1/config/application.config.php" ]; }

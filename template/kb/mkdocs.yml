@@ -1,0 +1,22 @@
+site_name: プロダクト仕様 Wiki
+site_description: コードから AI が生成・保守する仕様ドキュメント
+docs_dir: wiki            # knowledgebase/wiki/ をそのまま静的サイト化
+theme:
+  name: material
+  language: ja
+  features:
+    - navigation.instant
+    - navigation.sections
+    - search.suggest
+    - content.code.copy
+plugins:
+  - search
+markdown_extensions:
+  - toc:
+      permalink: true
+  - admonition
+  - pymdownx.superfences
+  - pymdownx.details
+  - tables
+# index.md / log.md / contexts/ / pages/ は自動でナビに載る。
+# サイト名は取り込んだプロダクトに合わせて編集してよい。

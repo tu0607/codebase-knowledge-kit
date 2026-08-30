@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Zend Framework 1 高速抽出（cwd = KB ディレクトリ）: コントローラ由来のルート・依存を raw/generated/ へ
+exec python3 "$(dirname "$0")/../../scan/php.py" "$1" zend

@@ -1,0 +1,14 @@
+# kb プラグインの Python 依存（全コネクタ分を 1 ファイルに内包して管理する）。
+#   pip install -r <kit>/scripts/requirements.txt   （<kit> = プラグインのルート。スキャンだけなら不要）
+# - スキャン（scan.sh / scan/*）だけなら追加依存は不要（標準ライブラリで動く）。
+# - コネクタ（sync/*）を使うときにこれを入れる。コネクタ追加で依存が増えたらここに追記する。
+
+# 共通（config.yml の読み取り。全コネクタが使う）
+PyYAML>=6.0
+
+# sync/webpages.py — HTML→Markdown 変換を高品質にする（無くても標準ライブラリのフォールバックで動く）
+markdownify>=0.11
+
+# sync/gdrive.py — Google Drive ミラー
+google-api-python-client>=2.0
+google-auth>=2.0

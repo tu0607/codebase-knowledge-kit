@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Symfony 判定: composer.json に symfony/framework-bundle（または symfony/symfony）
+grep -Eq 'symfony/(framework-bundle|symfony)' "$1/composer.json" 2>/dev/null

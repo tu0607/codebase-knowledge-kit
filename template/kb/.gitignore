@@ -1,0 +1,28 @@
+# KB ディレクトリの無視設定（/kb:init が配置。プロダクト所有）。
+# リポジトリのルート .gitignore には手を加えず、KB の分だけここで管理する。
+
+# OS が生成する索引・隠しファイル（Mac / Windows）
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# raw/（原典）は全てローカル限定＝コミットしない。
+# 不意な大容量ファイルのコミットを防ぎ、ローカル稼働を前提とする。
+# 原典の正本は各取得元（プロダクトのコード / Google Drive / Web / 外部repo）にある。
+# 生成物は wiki/（コミット対象）に集約され、raw/ はいつでも再取得・再生成できる派生物として扱う。
+# 配下のディレクトリ（generated / gdrive / webpages / src …）は各スクリプトが必要時に作る。
+# コミットするのは raw/.gitkeep だけ。
+raw/**
+!raw/.gitkeep
+
+# ビルド成果物・Python キャッシュ
+_site/
+__pycache__/
+*.pyc
+.venv/

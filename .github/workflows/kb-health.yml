@@ -1,0 +1,41 @@
+name: kb-health
+
+# 【reusable workflow】Wiki の健全性を機械チェックし、検出があれば Issue「KB Health Report」を起票/更新する。
+# LLM・外部 API は使わない（git / Python 標準ライブラリ / gh のみ）。修正はローカルで /kb:sync → /kb:ingest（/kb:lint）。
+# 利用側は template/workflows/kb-health.yml の数行で呼び出す（/kb:init が配置）。
+#
+# パターン B（KB 専用 repo）では config.yml の product.repo を secret product_token（PAT, contents: read）で clone する。
+# パターン A（プロダクト repo に同居）では secret は不要。
+on:
+  workflow_call:
+    inputs:
+      kb_dirs:
+        description: "KB ディレクトリ（空白区切り）。空なら自動検出"
+        type: string
+        default: ""
+        required: false
+    secrets:
+      product_token:
+        description: "パターン B 用: product.repo を clone する PAT（contents: read）"
+        required: false
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # パターン A: 出典 SHA（scan 時点の commit）と HEAD の diff に全履歴が必要
+      - uses: actions/checkout@v4
+        with:
+          repository: tu0607/codebase-knowledge-kit
+          ref: ${{ github.job_workflow_sha }}
+          path: .kit
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: ヘルスチェック → Issue 起票/更新/クローズ
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRODUCT_TOKEN: ${{ secrets.product_token }}
+        run: bash .kit/scripts/ci/health.sh ${{ inputs.kb_dirs }}

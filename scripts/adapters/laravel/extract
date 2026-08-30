@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Laravel 高速抽出（cwd = KB ディレクトリ）: ルート一覧・依存エッジを raw/generated/ へ
+exec bash "$(dirname "$0")/../../scan/laravel.sh" "$1"

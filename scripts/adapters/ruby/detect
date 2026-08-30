@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# 汎用 Ruby 判定: Gemfile / Rakefile / *.gemspec。
+# rails / sinatra のフォールバックなので、scan.adapters ではそれらより後ろに置くこと。
+[ -f "$1/Gemfile" ] || [ -f "$1/Rakefile" ] || ls "$1"/*.gemspec >/dev/null 2>&1

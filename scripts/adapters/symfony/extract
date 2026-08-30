@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Symfony 高速抽出（cwd = KB ディレクトリ）: #[Route]/@Route と routes.yaml＋依存エッジを raw/generated/ へ
+exec python3 "$(dirname "$0")/../../scan/php.py" "$1" symfony

@@ -1,0 +1,27 @@
+name: kb-pages
+
+# KB の wiki/ が更新されたら MkDocs でビルドして GitHub Pages へ公開する。
+# 本体は kb プラグイン（codebase-knowledge-kit）側の reusable workflow。ここは呼び出しだけ。
+# 版は @v1 のようなメジャータグで固定する（キット側の release で自動的に最新へ動く）。
+on:
+  push:
+    branches: [main]
+    paths:
+      - "**/wiki/**"
+      - "**/mkdocs.yml"
+      - ".github/workflows/kb-pages.yml"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: kb-pages
+  cancel-in-progress: true
+
+jobs:
+  pages:
+    uses: tu0607/codebase-knowledge-kit/.github/workflows/kb-pages.yml@v1
+    # kb_dirs を省略すると repo 内の KB ディレクトリを自動検出する（A: knowledgebase / B: products/*）

@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# 汎用 Ruby 高速抽出（cwd = KB ディレクトリ）: クラス/モジュール依存エッジを raw/generated/ へ
+exec python3 "$(dirname "$0")/../../scan/ruby.py" "$1" ruby

@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# FuelPHP 判定: fuel/app ディレクトリ構成、または composer.json の fuel/core
+[ -d "$1/fuel/app" ] || grep -q '"fuel/core"' "$1/composer.json" 2>/dev/null

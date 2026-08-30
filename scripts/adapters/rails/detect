@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Rails 判定: Gemfile に gem "rails"、または bin/rails + config/routes.rb
+grep -Eq "^[[:space:]]*gem[[:space:]]+['\"]rails['\"]" "$1/Gemfile" 2>/dev/null \
+  || { [ -f "$1/bin/rails" ] && [ -f "$1/config/routes.rb" ]; }

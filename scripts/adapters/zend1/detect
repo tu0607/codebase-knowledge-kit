@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Zend Framework 1 判定: library/Zend または application/controllers/*Controller.php
+[ -d "$1/library/Zend" ] || ls "$1"/application/controllers/*Controller.php >/dev/null 2>&1

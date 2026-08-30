@@ -1,0 +1,47 @@
+name: kb-pages
+
+# 【reusable workflow】KB の wiki/ を MkDocs でビルドし、llms.txt を生成して GitHub Pages へ公開する。
+# 利用側（プロダクト repo / KB 専用 repo）は template/workflows/kb-pages.yml の数行で呼び出す（/kb:init が配置）。
+# このファイルはこのリポジトリ自身では動かない（workflow_call 専用）。
+on:
+  workflow_call:
+    inputs:
+      kb_dirs:
+        description: "KB ディレクトリ（空白区切り）。空なら自動検出（config.yml + mkdocs.yml + wiki/ を持つ dir）"
+        type: string
+        default: ""
+        required: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4 # 呼び出し元の repo（wiki/ がある側）
+      - uses: actions/checkout@v4 # キット本体（scripts/）。呼び出された workflow と同じ commit を取る
+        with:
+          repository: tu0607/codebase-knowledge-kit
+          ref: ${{ github.job_workflow_sha }}
+          path: .kit
+      - id: pages
+        uses: actions/configure-pages@v5 # 公開 URL (base_url) を取得
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install mkdocs-material
+      - name: Build sites + llms.txt
+        env:
+          SITE_URL: ${{ steps.pages.outputs.base_url }}
+        run: bash .kit/scripts/ci/pages-build.sh _site ${{ inputs.kb_dirs }}
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

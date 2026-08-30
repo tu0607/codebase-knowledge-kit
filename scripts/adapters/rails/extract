@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Rails 高速抽出（cwd = KB ディレクトリ）: routes.rb 静的パース＋依存エッジを raw/generated/ へ
+exec python3 "$(dirname "$0")/../../scan/ruby.py" "$1" rails

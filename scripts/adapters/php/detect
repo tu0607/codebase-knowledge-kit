@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# 素の PHP（composer プロジェクト）判定。laravel / zend に該当しなかった場合のフォールバック
+[ -f "$1/composer.json" ]

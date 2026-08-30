@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# FuelPHP 高速抽出（cwd = KB ディレクトリ）: ルート設定＋コントローラ規約＋依存エッジを raw/generated/ へ
+exec python3 "$(dirname "$0")/../../scan/php.py" "$1" fuelphp
