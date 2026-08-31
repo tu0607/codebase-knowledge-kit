@@ -61,5 +61,7 @@ cat <<EOS
   GitHub: Settings → Pages → Source を「GitHub Actions」に設定してください。
 EOS
 if [ -n "$PREPO" ]; then
-  echo "  パターン B: kb-health が ${PREPO} を clone できるよう、repo secret KB_PRODUCT_TOKEN（contents: read の PAT）を設定してください。"
+  echo "  パターン B: 原典 ${PREPO} が private の場合、kb-health が clone できるよう KB repo の secret に"
+  echo "  KB_PRODUCT_TOKEN（PAT）か KB_APP_ID + KB_APP_PRIVATE_KEY（GitHub App）を設定してください"
+  echo "  （手順は README「原典が private のとき」）。public なら不要です。"
 fi

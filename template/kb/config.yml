@@ -7,7 +7,8 @@
 # パターン A: プロダクト repo に KB を同居させる … 既定のまま（path ".." = この KB の 1 つ上、repo は空）
 # パターン B: KB 専用 repo（複数プロダクトを products/<name>/ に並べる）…
 #   path にローカルの checkout（この config.yml からの相対）、repo に GitHub の owner/name を書く。
-#   CI（kb-health）は repo を secret KB_PRODUCT_TOKEN（contents: read の PAT）で clone する。
+#   CI（kb-health）は repo を clone する。private の場合は secret KB_PRODUCT_TOKEN（PAT）か
+#   KB_APP_ID + KB_APP_PRIVATE_KEY（GitHub App）が必要（README「原典が private のとき」）。public なら不要。
 #   ローカルでは path が優先。CI では環境変数 KB_PRODUCT_ROOT（clone 先）が path より優先される。
 # ============================================================================
 product:

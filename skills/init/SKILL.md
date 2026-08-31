@@ -19,12 +19,13 @@ description: KB（仕様 Wiki）ディレクトリを新規にセットアップ
      → `bash "${CLAUDE_PLUGIN_ROOT}/scripts/init.sh" products/<name> --product-path <相対パス> --product-repo <owner/name>`
 3. init.sh の出力（配置したもの・次の手順）をそのまま伝える。加えて:
    - GitHub の **Settings → Pages → Source を「GitHub Actions」** にする必要があること。
-   - **パターン B では repo secret `KB_PRODUCT_TOKEN`**（原典 repo に `contents: read` の fine-grained PAT）が
-     kb-health workflow に必要なこと（無いと CI の健全性チェックがスキップされる。Pages 公開には不要）。
+   - **パターン B で原典 repo が private の場合**、kb-health workflow が clone に使う secret がどちらか一方必要なこと
+     （README「原典が private のとき」に手順あり。public なら不要。Pages 公開にはどちらも不要）:
+     `KB_PRODUCT_TOKEN`（fine-grained PAT）または `KB_APP_ID` + `KB_APP_PRIVATE_KEY`（GitHub App）。
    - 続けて `/kb:sync <KB>` → `/kb:ingest <KB>` で Wiki を立ち上げること。
 4. `config.yml` の `scan.adapters`（使うスタックの絞り込み）と `mkdocs.yml` の `site_name` は
    プロダクトに合わせて編集してよいと伝える（どちらもプロダクト所有）。
 
 ## 注意
-- `.github/workflows/kb-*.yml` は本体（キット側の reusable workflow）を `@v1` で呼ぶだけの薄いファイル。既存があれば触らない。
+- `.github/workflows/kb-*.yml` は本体（キット側の reusable workflow）をメジャータグ（`@v0` 等）で呼ぶだけの薄いファイル。既存があれば触らない。
 - `raw/` は `.gitignore` 済み（ローカル限定）。コミット対象は `wiki/` と設定ファイル。

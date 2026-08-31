@@ -4,7 +4,8 @@ name: kb-health
 # LLM・外部 API は使わない（git / Python 標準ライブラリ / gh のみ）。修正はローカルで /kb:sync → /kb:ingest（/kb:lint）。
 # 利用側は template/workflows/kb-health.yml の数行で呼び出す（/kb:init が配置）。
 #
-# パターン B（KB 専用 repo）では config.yml の product.repo を secret product_token（PAT, contents: read）で clone する。
+# パターン B（KB 専用 repo）では config.yml の product.repo を CI 上で clone する。トークンは
+# GitHub App（product_app_id / product_app_private_key）→ PAT（product_token）→ なし（public 原典）の順で使う。
 # パターン A（プロダクト repo に同居）では secret は不要。
 on:
   workflow_call:
@@ -16,12 +17,20 @@ on:
         required: false
     secrets:
       product_token:
-        description: "パターン B 用: product.repo を clone する PAT（contents: read）"
+        description: "パターン B 用: product.repo を clone する PAT（contents: read）。App 方式なら不要"
+        required: false
+      product_app_id:
+        description: "パターン B 用（GitHub App 方式）: Contents: Read-only の App の App ID"
+        required: false
+      product_app_private_key:
+        description: "パターン B 用（GitHub App 方式）: 同 App の秘密鍵（.pem の中身）"
         required: false
 
 jobs:
   health:
     runs-on: ubuntu-latest
+    env:
+      KB_APP_ID: ${{ secrets.product_app_id }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -34,8 +43,17 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: GitHub App トークンを発行（App 方式のときだけ。1 時間有効）
+        if: env.KB_APP_ID != ''
+        id: app
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.product_app_id }}
+          private-key: ${{ secrets.product_app_private_key }}
+          owner: ${{ github.repository_owner }} # 原典は KB repo と同じオーナーにある前提。別オーナーは App をそちらに install した上で要調整
       - name: ヘルスチェック → Issue 起票/更新/クローズ
         env:
           GH_TOKEN: ${{ github.token }}
-          PRODUCT_TOKEN: ${{ secrets.product_token }}
+          # App トークン（発行していれば）→ PAT → 空（public 原典はトークンなしで clone）の順
+          PRODUCT_TOKEN: ${{ steps.app.outputs.token || secrets.product_token }}
         run: bash .kit/scripts/ci/health.sh ${{ inputs.kb_dirs }}

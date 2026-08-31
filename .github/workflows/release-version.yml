@@ -3,7 +3,7 @@ name: release-version
 # キット本体のリリース用 workflow（reusable workflow ではなく、このリポジトリ自身で動く）。
 # `v*` タグ（例: v1.2.0）を push すると:
 #   1. VERSION と .claude-plugin/plugin.json の version をタグの版に同期して main へコミットする
-#   2. メジャータグ（v1）を main の先端へ動かす → 利用側の `uses: …/kb-pages.yml@v1` が新版を指す
+#   2. メジャータグ（v0.x なら v0、1.x なら v1）を main の先端へ動かす → 利用側の `uses: …@v0` が新版を指す
 # これによりバージョンの正はタグとなり、VERSION / plugin.json の手動更新は不要になる。
 # （タグは main の先端に打つ前提。scan.sh は VERSION を読んで log に kit 版を記録する）
 on:

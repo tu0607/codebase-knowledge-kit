@@ -29,7 +29,7 @@ product-a/                                  company-kb/
 | 原典の場所 | 同じ repo（`product.path: ".."`） | 別 repo。ローカルは兄弟 checkout（`product.path`）、CI は `product.repo` を clone |
 | Pages の URL | `https://<org>.github.io/<repo>/` | `https://<org>.github.io/<repo>/<product>/`（ルートに一覧） |
 | 健全性チェック Issue | 「KB Health Report」 | 「KB Health Report: <product>」（製品ごと） |
-| **追加で必要なもの** | なし | **PAT（`KB_PRODUCT_TOKEN`）** — 下記 |
+| **追加で必要なもの** | なし | 原典が private なら **PAT か GitHub App**（下記）。public なら なし |
 
 情報は次の 3 層で管理する。
 
@@ -77,17 +77,47 @@ Claude Code で:
 セットアップ後に GitHub 側で:
 
 1. **Settings → Pages → Source を「GitHub Actions」** に設定する（A / B 共通・1 回だけ）
-2. **パターン B のみ: repo secret `KB_PRODUCT_TOKEN` を設定する**（下記）
+2. **パターン B で原典が private の場合のみ: clone 用の secret を設定する**（下記「原典が private のとき」）
 
-### パターン B に必要な PAT（`KB_PRODUCT_TOKEN`）
+### パターン B: 原典が private のとき（トークンの用意）
 
-パターン B では、健全性チェック（kb-health workflow）が「出典コードが scan 時点から変わっていないか」を見るために**原典のリポジトリを CI 上で clone する**。KB 専用 repo の `GITHUB_TOKEN` では他リポジトリを読めないため、**Personal Access Token が必要**になる。
+パターン B では、健全性チェック（kb-health workflow）が「出典コードが scan 時点から変わっていないか」を見るために**原典のリポジトリを CI 上で clone する**。KB 専用 repo の `GITHUB_TOKEN` では他リポジトリを読めないため、原典が **private** の場合はどちらかの方式でトークンを用意する（**public なら何も要らない**。トークンなしで clone される）。
 
-- **種類**: Fine-grained PAT を推奨。対象は原典リポジトリ（複数可）、権限は **Contents: Read-only** だけ
-- **置き場**: KB 専用 repo の Settings → Secrets and variables → Actions → `KB_PRODUCT_TOKEN`
-- **無いとどうなるか**: kb-health が該当 KB を**スキップして失敗扱い**にする（Pages 公開には影響しない。`/kb:sync` 等のローカル操作にも不要）
-- **有効期限**: PAT には期限があるので、切れたら kb-health が失敗し始める。更新時は secret を差し替えるだけでよい
-- パターン A では不要（自分の repo なので `GITHUB_TOKEN` で足りる）
+どちらの方式でも、無い/失効しているとき kb-health は該当 KB を**スキップして失敗扱い**にするだけで、Pages 公開や `/kb:sync` 等のローカル操作には影響しない。
+
+| | 方式 1: Fine-grained PAT | 方式 2: GitHub App |
+|---|---|---|
+| 手間 | 発行 1 分。最も簡単 | 初回 10 分（App 作成） |
+| 期限 | **あり（最長 1 年）**。切れたら差し替え | **なし**（実行のたびに 1 時間トークンを自動発行） |
+| 紐づき | 個人アカウント（作った人が repo アクセスを失うと死ぬ） | アカウント/組織所有。後から組織へ移管も可 |
+| 原典の追加 | PAT の対象 repo を編集 | App のインストール対象に repo を足すだけ |
+
+#### 方式 1: Fine-grained PAT
+
+1. GitHub → Settings → Developer settings → Personal access tokens → **Fine-grained tokens** → Generate new token
+2. Repository access: 原典リポジトリ（複数可）だけを選び、Permissions は **Contents: Read-only** のみ
+3. KB 専用 repo の Settings → Secrets and variables → Actions に **`KB_PRODUCT_TOKEN`** として登録
+
+期限が切れると kb-health が失敗し始める。新しい PAT を発行して secret を差し替えるだけでよい。
+
+#### 方式 2: GitHub App（期限切れ運用をなくしたいとき）
+
+1. **App を作る**: GitHub → Settings → Developer settings → GitHub Apps → New GitHub App
+   - GitHub App name: 例 `kb-health-reader`（全 GitHub で一意である必要あり）
+   - Homepage URL: 必須項目なので何か（このキットの URL 等）を入れる
+   - **Webhook: Active のチェックを外す**（外さないと Webhook URL が必須になる）
+   - Repository permissions: **Contents: Read-only** のみ
+   - Where can this GitHub App be installed?: Only on this account でよい
+   - 作成後に表示される **App ID**（数字）をメモ
+2. **秘密鍵を発行する**: App 設定ページ下部 Private keys → Generate a private key → `.pem` がダウンロードされる（再ダウンロード不可。失くしたら再発行）
+3. **原典リポジトリにインストールする**: App 設定ページ左の Install App → 自分のアカウントに Install → **Only select repositories** で原典 repo を選ぶ。プロダクトが増えたら Settings → Applications → Installed GitHub Apps → Configure で repo を足す
+4. **KB 専用 repo に secret を登録する**: Settings → Secrets and variables → Actions に
+   - **`KB_APP_ID`** … 手順 1 の数字
+   - **`KB_APP_PRIVATE_KEY`** … `.pem` の中身をそのまま貼る（`-----BEGIN` 行から末尾まで複数行のまま）
+
+   登録後、ローカルの `.pem` は削除するか安全な場所へ。
+
+kb-health workflow は `KB_APP_ID` があれば App 方式（実行時に 1 時間有効のトークンを発行）、無ければ `KB_PRODUCT_TOKEN`（PAT）、どちらも無ければトークンなし（public 原典）の順で clone する。App は原典が KB repo と同じオーナーにある前提（別オーナーに置く場合は App をそちらにインストールした上で調整が必要）。
 
 ## 通常の使い方
 
@@ -135,10 +165,10 @@ CI は検出と起票までで、LLM による修正は常にローカルで行�
 
 ### CI の仕組み（reusable workflow）
 
-利用側の `.github/workflows/kb-pages.yml` / `kb-health.yml` は、このリポジトリの同名 workflow を `uses: tu0607/codebase-knowledge-kit/.github/workflows/kb-pages.yml@v1` で呼ぶだけの数行。本体（MkDocs ビルド・llms.txt 生成・健全性チェック・Issue 起票）はキット側にあり、リリースのたびにメジャータグ `v1` が最新へ動くので、利用側は何もしなくても追従する。特定の版に固定したい場合は `@v1.2.0` のようにフルバージョンを書く。
+利用側の `.github/workflows/kb-pages.yml` / `kb-health.yml` は、このリポジトリの同名 workflow を `uses: tu0607/codebase-knowledge-kit/.github/workflows/kb-pages.yml@v0` で呼ぶだけの数行。本体（MkDocs ビルド・llms.txt 生成・健全性チェック・Issue 起票）はキット側にあり、リリースのたびにメジャータグ（`v0`。v1.0.0 以降は `v1`）が最新へ動くので、利用側は何もしなくても追従する。特定の版に固定したい場合は `@v0.1.0` のようにフルバージョンを書く。
 
 - **kb-pages**: repo 内の KB ディレクトリ（`config.yml` + `mkdocs.yml` + `wiki/` を持つ dir）を自動検出し、A ならサイトルートへ、B なら `/<product>/` へ並べてルートに一覧を置く
-- **kb-health**: KB ごとに再スキャン → チェック → Issue 起票/更新/クローズ。B では `product.repo` を `KB_PRODUCT_TOKEN` で clone する
+- **kb-health**: KB ごとに再スキャン → チェック → Issue 起票/更新/クローズ。B では `product.repo` を clone する（private なら PAT か GitHub App。上記）
 
 ## 親子関係を構築して横断的に検索できるようにする方法
 

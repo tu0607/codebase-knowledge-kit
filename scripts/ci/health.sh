@@ -4,7 +4,8 @@
 #   GH_TOKEN=... [PRODUCT_TOKEN=...] bash health.sh [kb_dir ...]
 #
 # kb_dir を省略すると kb_dirs.sh で自動検出する。KB ごとに:
-#   1. config.yml の product.repo があれば（パターン B）PRODUCT_TOKEN で clone し、KB_PRODUCT_ROOT として渡す。
+#   1. config.yml の product.repo があれば（パターン B）clone して KB_PRODUCT_ROOT として渡す。
+#      PRODUCT_TOKEN（PAT または workflow が発行した App トークン）があれば使い、無ければ素の clone（public 原典用）。
 #      無ければ（パターン A）product.path（既定 ..＝この repo 自身）をそのまま使う。
 #   2. scan.sh で構造を再スキャン（ドリフト検出の下準備） → kb_health.py でレポート生成
 #   3. 検出あり → Issue を起票/更新、検出なし → 開いていればクローズ。
@@ -31,7 +32,7 @@ issue_sync() {  # <title> <report_file> <detected 0|1>
       echo "   Issue #$num を更新"
     else
       gh issue create --title "$title" --body-file "$file" >/dev/null
-      echo "   Issue「$title」を起票"
+      echo "   Issue「${title}」を起票"
     fi
   elif [ -n "$num" ]; then
     gh issue close "$num" --comment "kb-health: 検出がなくなったため自動クローズします" >/dev/null
@@ -46,15 +47,17 @@ for d in "${dirs[@]}"; do
   repo="$(cd "$TOP/$d" && python3 "$KIT/scripts/kb_product.py" repo)"
   export -n KB_PRODUCT_ROOT 2>/dev/null || true; unset KB_PRODUCT_ROOT
   if [ -n "$repo" ]; then
-    if [ -z "${PRODUCT_TOKEN:-}" ]; then
-      echo "   product.repo=$repo ですが PRODUCT_TOKEN（secret KB_PRODUCT_TOKEN）が未設定のためスキップ" >&2
-      failed=1; continue
-    fi
     dest="$TMP/product/$name"
     if [ ! -d "$dest/.git" ]; then
+      if [ -n "${PRODUCT_TOKEN:-}" ]; then
+        url="https://x-access-token:${PRODUCT_TOKEN}@github.com/${repo}.git"
+      else
+        url="https://github.com/${repo}.git"
+        echo "   トークン未設定 → 素の clone を試行（public 原典用。private なら PAT か GitHub App の secret を設定する）"
+      fi
       # 出典 SHA と HEAD の diff に全履歴が要るので shallow にしない
-      git clone --quiet "https://x-access-token:${PRODUCT_TOKEN}@github.com/${repo}.git" "$dest" \
-        || { echo "   clone 失敗: $repo" >&2; failed=1; continue; }
+      git clone --quiet "$url" "$dest" \
+        || { echo "   clone 失敗: ${repo}（private の場合は KB_PRODUCT_TOKEN か KB_APP_ID/KB_APP_PRIVATE_KEY を設定）" >&2; failed=1; continue; }
     fi
     export KB_PRODUCT_ROOT="$dest"
   fi
@@ -65,7 +68,7 @@ for d in "${dirs[@]}"; do
   cat "$report"
   case "$code" in
     0|1) issue_sync "$title" "$report" "$code" ;;
-    *) echo "   kb_health.py が異常終了（$code）" >&2; failed=1 ;;
+    *) echo "   kb_health.py が異常終了（${code}）" >&2; failed=1 ;;
   esac
 done
 exit $failed

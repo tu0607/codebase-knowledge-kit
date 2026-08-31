@@ -17,8 +17,12 @@ concurrency:
 
 jobs:
   health:
-    uses: tu0607/codebase-knowledge-kit/.github/workflows/kb-health.yml@v1
+    uses: tu0607/codebase-knowledge-kit/.github/workflows/kb-health.yml@v0
     secrets:
-      # パターン B（KB 専用 repo）のみ必要: config.yml の product.repo を clone する PAT（contents: read）。
-      # パターン A（プロダクト repo に同居）では未設定のままでよい。
+      # パターン B（KB 専用 repo）で原典 repo が private のときだけ、どちらか一方を設定する
+      # （手順は README「原典が private のとき」）。public ならどれも不要。パターン A でも不要。
+      #   1) PAT 方式        … KB_PRODUCT_TOKEN（原典 repo に contents: read の fine-grained PAT）
+      #   2) GitHub App 方式 … KB_APP_ID + KB_APP_PRIVATE_KEY（期限切れ運用が不要）
       product_token: ${{ secrets.KB_PRODUCT_TOKEN }}
+      product_app_id: ${{ secrets.KB_APP_ID }}
+      product_app_private_key: ${{ secrets.KB_APP_PRIVATE_KEY }}

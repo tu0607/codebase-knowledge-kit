@@ -23,7 +23,7 @@ cd "$KB_DIR"                       # 以降 raw/ wiki/ config.yml は KB ディ�
 
 # --- 原典（プロダクトのコード）のルートを確定 ---------------------------------
 ROOT="$(python3 "$KIT/scripts/kb_product.py" root)"
-[ -d "$ROOT" ] || { echo "プロダクトのコードが見つかりません: $ROOT（config.yml の product.path か環境変数 KB_PRODUCT_ROOT を確認）" >&2; exit 1; }
+[ -d "$ROOT" ] || { echo "プロダクトのコードが見つかりません: ${ROOT}（config.yml の product.path か環境変数 KB_PRODUCT_ROOT を確認）" >&2; exit 1; }
 echo "==> プロダクトのルート: $ROOT"
 
 # --- 出典ベース URL（blob_base）を確定 --------------------------------------
