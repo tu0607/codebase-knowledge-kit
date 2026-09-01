@@ -8,7 +8,7 @@
 #   --product-repo  … 原典の GitHub owner/name。パターン B で CI（kb-health）が clone するときに使う
 #
 # 置くもの:
-#   <kb_dir>/                      … template/kb/ 一式（config.yml / CLAUDE.md / CLAUDE.local.md / mkdocs.yml / wiki/ / raw/）
+#   <kb_dir>/                      … template/kb/ 一式（config.yml / CLAUDE.md / CLAUDE.local.md / mkdocs.yml / hooks.py / wiki/ / raw/）
 #   .github/workflows/kb-*.yml     … 呼び出し側 workflow（本体はキット側の reusable workflow）
 # --product-* は config.yml を新規に作ったときだけ書き込む（既存の config.yml は触らない）。
 set -euo pipefail
@@ -29,7 +29,7 @@ TOP="$(git rev-parse --show-toplevel 2>/dev/null || true)"
 
 new_config=0; [ -f "$KB_DIR/config.yml" ] || new_config=1
 mkdir -p "$KB_DIR"
-rsync -a --ignore-existing "$KIT/template/kb/" "$KB_DIR/"
+rsync -a --ignore-existing --exclude '__pycache__' "$KIT/template/kb/" "$KB_DIR/"
 echo "==> KB ディレクトリ: $KB_DIR $([ $new_config = 1 ] && echo '(新規)' || echo '(既存。不足分だけ補完)')"
 
 if [ $new_config = 1 ] && { [ -n "$PPATH" ] || [ -n "$PREPO" ]; }; then

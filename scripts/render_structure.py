@@ -5,6 +5,7 @@
   - wiki/pages/overview-structure.md    … ディレクトリ構成・言語比率・規模・要注意マーカー・依存編集状況
   - wiki/pages/overview-routes.md       … URL/ルート一覧＋各エンドポイントのパラメータ（routes.json）
   - wiki/pages/overview-dependencies.md … 依存関係マップの種（deps.json の被参照ランキング）
+  - wiki/pages/overview-states.md       … state の置き場と担当範囲（states.json。Terraform のみ）
   - wiki/index.md の「構造（自動生成）」セクションを更新（マーカー区間のみ）
 
 これらは機械生成の**事実の種**。仕様文・依存関係マップ・コンテキストマップの完成は ingest（LLM）が担う。
@@ -25,6 +26,7 @@ TITLES = {
     "overview-structure": "構造概要",
     "overview-routes": "URL・パラメータ一覧（自動抽出）",
     "overview-dependencies": "依存関係（自動集計）",
+    "overview-states": "state 一覧（自動抽出）",
 }
 
 
@@ -49,13 +51,30 @@ def blob_base():
 def link(path_with_anchor, base):
     if not path_with_anchor:
         return ""
-    target = f"{base}/{path_with_anchor}" if base else path_with_anchor
-    return f"[{esc(path_with_anchor)}]({target})"
+    if not base:
+        # 出典ベース URL が無い（原典に git remote が無い）場合はリンクにしない。
+        # 相対リンクにすると Wiki 内に存在しないページ扱いになり mkdocs --strict が落ちる。
+        return f"`{esc(path_with_anchor)}`"
+    return f"[{esc(path_with_anchor)}]({base}/{path_with_anchor})"
 
 
 def load(name):
     p = GEN / name
     return json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
+
+
+# ソース json の「行」が入っているキー。行ゼロならページを作らない
+# （空の表を置かないため。related() のリンク切れ＝mkdocs --strict の失敗も防ぐ）
+ROWS = {"routes.json": "routes", "deps.json": "files", "states.json": "states"}
+
+
+def rows_of(name):
+    """ページを生成するなら読み込んだ json、生成しないなら None。avail の判定と各 renderer で共用する。"""
+    d = load(name)
+    if not d:
+        return None
+    key = ROWS.get(name)
+    return d if (key is None or d.get(key)) else None
 
 
 def related(names, avail):
@@ -65,7 +84,7 @@ def related(names, avail):
 
 
 def render_structure(base, avail):
-    s = load("structure.json")
+    s = rows_of("structure.json")
     if not s:
         return None
     L = ["# 構造概要", "",
@@ -77,8 +96,12 @@ def render_structure(base, avail):
     L += ["", "## 言語比率（拡張子別）", "", "| 拡張子 | ファイル | 行数 |", "|---|--:|--:|"]
     L += [f"| `{esc(x['ext'] or '(なし)')}` | {x['files']} | {x['lines']:,} |" for x in s["languages"][:20]]
     if s.get("markers"):
-        L += ["", "## 要注意マーカー", "", "| マーカー | 出現数 |", "|---|--:|"]
-        L += [f"| `{esc(m['marker'])}` | {m['count']} |" for m in s["markers"]]
+        L += ["", "## 要注意マーカー", "",
+              "> 語境界で数えています（識別子や文字列リテラルの一部に含まれるものは数えません）。",
+              "| マーカー | 出現数 | 自社コード | 依存ライブラリ | テスト |", "|---|--:|--:|--:|--:|"]
+        L += ["| `{k}` | {c} | {o} | {d} | {t} |".format(
+            k=esc(m["marker"]), c=m["count"], o=m.get("own", 0),
+            d=m.get("dependency", 0), t=m.get("test", 0)) for m in s["markers"]]
     if s.get("dependency_status"):
         L += ["", "## 依存ライブラリの編集状況", "",
               "> 第三者ライブラリでも改変されている可能性があるものは対象に含めています。",
@@ -90,14 +113,14 @@ def render_structure(base, avail):
                 L.append(f"| | ↳ `{esc(f)}` | | |")
     L += ["", "## 規模の大きいファイル", "", "| ファイル | 行数 |", "|---|--:|"]
     L += [f"| {link(f['file'], base)} | {f['lines']:,} |" for f in s["largest_files"]]
-    L += related(["overview-routes", "overview-dependencies"], avail)
+    L += related(["overview-routes", "overview-dependencies", "overview-states"], avail)
     L += ["", "## 出典", "", "- スキャナ出力 `raw/generated/structure.json`（コードを機械走査）"]
     (PAGES / "overview-structure.md").write_text("\n".join(L) + "\n", encoding="utf-8")
     return "コードの規模・ディレクトリ構成・言語比率・依存の編集状況"
 
 
 def render_routes(base, avail):
-    r = load("routes.json")
+    r = rows_of("routes.json")
     if not r:
         return None
     has_params = any(rt.get("params") for rt in r["routes"])
@@ -122,7 +145,7 @@ def render_routes(base, avail):
 
 
 def render_dependencies(base, avail):
-    d = load("deps.json")
+    d = rows_of("deps.json")
     if not d:
         return None
     L = ["# 依存関係（自動集計）", "",
@@ -137,10 +160,30 @@ def render_dependencies(base, avail):
          "## 参照の多いシンボル（結合の中心）", "",
          "| シンボル | 被参照数 |", "|---|--:|"]
     L += [f"| `{esc(m['symbol'])}` | {m['refs']} |" for m in d.get("most_referenced", [])]
-    L += related(["overview-structure", "overview-routes"], avail)
+    L += related(["overview-structure", "overview-routes", "overview-states"], avail)
     L += ["", "## 出典", "", "- スキャナ出力 `raw/generated/deps.json`（クラス依存エッジ）"]
     (PAGES / "overview-dependencies.md").write_text("\n".join(L) + "\n", encoding="utf-8")
     return "クラス依存エッジと被参照ランキング"
+
+
+def render_states(base, avail):
+    """states.json（Terraform の backend 設定）→ state の置き場一覧。他スタックでは json が無く生成されない。"""
+    d = rows_of("states.json")
+    if not d:
+        return None
+    L = ["# state 一覧（自動抽出）", "",
+         f"> このページは自動生成です（{d['count']} 個）。手で編集しないでください（再スキャンで更新されます）。",
+         "<!-- AI: state は Terraform の変更単位＝実質的な境界づけられたコンテキスト候補。"
+         "ingest では dir と key の対応を map-context の分割根拠として使う。 -->", "",
+         "| ディレクトリ | backend | key | bucket | region | 定義 |", "|---|---|---|---|---|---|"]
+    for st in d["states"]:
+        L.append("| `{d}` | {b} | `{k}` | {bu} | {r} | {f} |".format(
+            d=esc(st.get("dir", "")), b=esc(st.get("backend", "")), k=esc(st.get("key", "")),
+            bu=esc(st.get("bucket", "")), r=esc(st.get("region", "")), f=link(st.get("file", ""), base)))
+    L += related(["overview-structure", "overview-dependencies"], avail)
+    L += ["", "## 出典", "", "- スキャナ出力 `raw/generated/states.json`（backend 設定）"]
+    (PAGES / "overview-states.md").write_text("\n".join(L) + "\n", encoding="utf-8")
+    return f"{d['count']} 個の state の置き場と担当ディレクトリ"
 
 
 def update_index(entries):
@@ -175,8 +218,9 @@ def main():
     base = blob_base()
     renderers = (("overview-structure", "structure.json", render_structure),
                  ("overview-routes", "routes.json", render_routes),
-                 ("overview-dependencies", "deps.json", render_dependencies))
-    avail = {name for name, src, _ in renderers if (GEN / src).exists()}
+                 ("overview-dependencies", "deps.json", render_dependencies),
+                 ("overview-states", "states.json", render_states))
+    avail = {name for name, src, _ in renderers if rows_of(src)}
     entries = []
     for name, _, fn in renderers:
         desc = fn(base, avail)

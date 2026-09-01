@@ -22,7 +22,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))  # 共通ライブラリ(kb_manifest)は scripts/ 直下
-from kb_manifest import today, write_manifest
+from kb_manifest import pip_hint, today, write_manifest
 
 CONFIG = pathlib.Path(os.environ.get("KB_CONFIG", "config.yml"))
 REPOS_DIR = pathlib.Path(os.environ.get("KB_REPOS_DIR", str(pathlib.Path.home() / "kb-sources")))
@@ -86,7 +86,7 @@ def main():
     try:
         import yaml
     except ImportError:
-        sys.exit("PyYAML が必要です。`pip install -r <kit>/scripts/requirements.txt`（<kit> = kb プラグインのルート） を実行してください。")
+        sys.exit(f"PyYAML が必要です。`{pip_hint()}` を実行してください。")
     repos = (yaml.safe_load(CONFIG.read_text(encoding="utf-8")) or {}).get("repos") or []
     if not repos:
         print(f"同期対象なし（{CONFIG} の repos: にリポジトリを追加してください）")

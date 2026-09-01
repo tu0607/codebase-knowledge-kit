@@ -32,7 +32,7 @@ import urllib.parse
 import urllib.request
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))  # 共通ライブラリ(kb_manifest)は scripts/ 直下
-from kb_manifest import load_state, save_state, today, write_manifest
+from kb_manifest import load_state, pip_hint, save_state, today, write_manifest
 
 CONFIG = pathlib.Path(os.environ.get("KB_CONFIG", "config.yml"))
 DEST = pathlib.Path("raw/slack")
@@ -46,7 +46,7 @@ def load_cfg():
     try:
         import yaml
     except ImportError:
-        sys.exit("PyYAML が必要です。`pip install -r <kit>/scripts/requirements.txt`（<kit> = kb プラグインのルート） を実行してください。")
+        sys.exit(f"PyYAML が必要です。`{pip_hint()}` を実行してください。")
     return (yaml.safe_load(CONFIG.read_text(encoding="utf-8")) or {}).get("slack") or {}
 
 

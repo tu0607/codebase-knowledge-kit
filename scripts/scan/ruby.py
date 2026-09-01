@@ -88,16 +88,21 @@ def strip_comment(raw):
     return raw
 
 
+def sym_list(rest, key):
+    """`key: %i[a b]` / `[:a, :b]` / `:a` のシンボル名リスト。key 自体が無ければ None。
+
+    空配列（`only: []`）は「マッチしたが要素ゼロ」なので [] を返す（None と区別する）。
+    """
+    m = re.search(rf"\b{key}:\s*(?:%i\[([^\]]*)\]|\[([^\]]*)\]|:(\w+))", rest)
+    return re.findall(r"\w+", "".join(g or "" for g in m.groups())) if m else None
+
+
 def only_except(rest, mapping):
     """only:/except: を反映したアクション名リストを返す。"""
     acts = list(mapping)
-    m = re.search(r"only:\s*(?:%i\[([^\]]*)\]|\[([^\]]*)\]|:(\w+))", rest)
-    if m:
-        syms = re.findall(r"\w+", m.group(1) or m.group(2) or m.group(3))
+    if (syms := sym_list(rest, "only")) is not None:
         return [a for a in acts if a in syms]
-    m = re.search(r"except:\s*(?:%i\[([^\]]*)\]|\[([^\]]*)\]|:(\w+))", rest)
-    if m:
-        syms = re.findall(r"\w+", m.group(1) or m.group(2) or m.group(3))
+    if (syms := sym_list(rest, "except")) is not None:
         return [a for a in acts if a not in syms]
     return acts
 
@@ -128,14 +133,24 @@ class ControllerParams:
         return sorted(set(RE_PARAMS.findall(body))), (f"{rel}#L{ln}" if ln else "")
 
 
-RE_VERB = re.compile(r"^(get|post|put|patch|delete)\s+['\"]([^'\"]+)['\"](.*)$")
+RE_VERB = re.compile(r"^(get|post|put|patch|delete)\s+(?:['\"]([^'\"]+)['\"]|:(\w+))(.*)$")
 RE_TO = re.compile(r"(?:to:\s*|=>\s*)['\"]([\w/]+#\w+)['\"]")
+RE_TO_SYM = re.compile(r"\b(?:to|action):\s*:(\w+)")        # to: :show（同一コントローラのアクション）
 RE_ROOT = re.compile(r"^root\s+(?:to:\s*)?['\"]([\w/]+#\w+)['\"]")
 RE_MATCH = re.compile(r"^match\s+['\"]([^'\"]+)['\"](.*)$")
 RE_MOUNT = re.compile(r"^mount\s+([\w:]+)")
+RE_MODULE = re.compile(r"\bmodule:\s*[:'\"]?([\w/]+)")      # module: オプション → コントローラの名前空間
+RE_CTRL_OPT = re.compile(r"\bcontroller:\s*[:'\"]?(\w+)")
+RE_CONTROLLER = re.compile(r"^controller\s+[:'\"](\w+)['\"]?.*\bdo\s*(?:\|[^|]*\|)?$")
+RE_NESTED = re.compile(r"^(collection|member)\s+do\b")
+# prefixes() で直前 resources の /:xxx_id を打ち消す / :id に直す印（Rails の collection / member）
+COLLECTION, MEMBER = "\0collection", "\0member"
 RE_RESOURCES = re.compile(r"^(resources|resource)\s+:(\w+)(.*)$")
-RE_NS = re.compile(r"^namespace\s+[:'\"](\w+)['\"]?\s+do\b")
-RE_SCOPE = re.compile(r"^scope\s+['\"]([^'\"]+)['\"].*\bdo\b")
+RE_NS = re.compile(r"^namespace\s+[:'\"](\w+)['\"]?(.*)\bdo\s*(?:\|[^|]*\|)?$")
+# do はブロック開始なので行末に固定する（`scope :a, path: 'do-it'` のような値に食いつかせない）
+RE_SCOPE = re.compile(r"^scope\b(.*)\bdo\s*(?:\|[^|]*\|)?$")
+# scope の path 指定: 先頭の 'path' / :path、または path: 'x'（module:/controller: は拾わない）
+RE_SCOPE_PATH = re.compile(r"^\s*(?:['\"]([^'\"]+)['\"]|:(\w+))|\bpath:\s*['\"]([^'\"]+)['\"]")
 
 
 def routes_rails(cp):
@@ -147,10 +162,20 @@ def routes_rails(cp):
         return
     text = read(rfile)
     rel = rfile.relative_to(ROOT).as_posix()
-    stack = []  # (path_prefix or "", ctrl_prefix or "") — do/end ブロックごとに積む
+    stack = []  # (path_prefix, ctrl_prefix, controller) — do/end ブロックごとに積む
 
     def prefixes():
-        return ("".join(p for p, _ in stack), "".join(c for _, c in stack))
+        """path 接頭辞 / コントローラ名前空間 / 内側のコントローラ名（`to: :sym` の解決用）。"""
+        path = ""
+        for p, _, _ in stack:
+            if p == COLLECTION:    # collection: /親/:親_id/act → /親/act
+                path = re.sub(r"/:\w+_id$", "", path)
+            elif p == MEMBER:      # member:     /親/:親_id/act → /親/:id/act
+                path = re.sub(r"/:\w+_id$", "/:id", path)
+            else:
+                path += p
+        return (path, "".join(c for _, c, _ in stack),
+                next((n for _, _, n in reversed(stack) if n), ""))
 
     def add(method, uri, name, action, ln, extra_params=()):
         pparams, pfile = cp.lookup(action)
@@ -162,27 +187,48 @@ def routes_rails(cp):
         line = strip_comment(raw).strip()
         if not line:
             continue
-        pp, cpfx = prefixes()
+        pp, cpfx, cname = prefixes()
         if m := RE_NS.match(line):
-            stack.append((f"/{m.group(1)}", f"{m.group(1)}/"))
+            mod = RE_MODULE.search(m.group(2))  # namespace は module: があればそちらを名前空間にする
+            stack.append((f"/{m.group(1)}", f"{mod.group(1) if mod else m.group(1)}/", ""))
             continue
         if m := RE_SCOPE.match(line):
-            stack.append(("/" + m.group(1).strip("/"), ""))
+            opts = m.group(1)
+            sp = RE_SCOPE_PATH.search(opts)
+            mod, ctrl = RE_MODULE.search(opts), RE_CTRL_OPT.search(opts)
+            path = next((g for g in sp.groups() if g), "") if sp else ""
+            stack.append(("/" + path.strip("/") if path else "",
+                          f"{mod.group(1)}/" if mod else "", ctrl.group(1) if ctrl else ""))
+            continue
+        if m := RE_CONTROLLER.match(line):  # controller :users do → 配下の to: :sym の解決先
+            stack.append(("", "", m.group(1)))
+            continue
+        if m := RE_NESTED.match(line):
+            stack.append((COLLECTION if m.group(1) == "collection" else MEMBER, "", ""))
             continue
         if m := RE_ROOT.match(line):
             add("GET", pp or "/", "root", cpfx + m.group(1), ln)
             continue
         if m := RE_VERB.match(line):
-            verb, path, rest = m.group(1).upper(), m.group(2), m.group(3)
-            tm = RE_TO.search(rest)
-            action = cpfx + tm.group(1) if tm else cpfx + f"?#{path.strip('/').split('/')[-1]}"
+            verb, rest = m.group(1).upper(), m.group(4)
+            path = m.group(2) if m.group(2) is not None else m.group(3)  # get 'x' / get :x
+            tm, sm = RE_TO.search(rest), RE_TO_SYM.search(rest)
+            cm = RE_CTRL_OPT.search(rest)  # 行に controller: があれば、そのブロックの既定より優先する
+            ctl = cm.group(1) if cm else cname
+            # アクション名: to: :show > get :show（シンボル）> パス末尾（resources/controller ブロック内の慣習）
+            act = sm.group(1) if sm else (m.group(3) or path.strip("/").split("/")[-1])
+            if tm:
+                action = cpfx + tm.group(1)
+            elif ctl:
+                action = f"{cpfx}{ctl}#{act}"
+            else:
+                action = f"{cpfx}?#{act}"
             add(verb, f"{pp}/{path.lstrip('/')}", "", action, ln)
             if line.endswith(" do"):
-                stack.append(("", ""))
+                stack.append(("", "", ""))
             continue
         if m := RE_MATCH.match(line):
-            vm = re.search(r"via:\s*(?:%i\[([^\]]*)\]|\[([^\]]*)\]|:(\w+))", m.group(2))
-            via = "|".join(w.upper() for w in re.findall(r"\w+", (vm.group(1) or vm.group(2) or vm.group(3)))) if vm else "ANY"
+            via = "|".join(w.upper() for w in sym_list(m.group(2), "via") or ["ANY"])
             tm = RE_TO.search(m.group(2))
             add(via, f"{pp}/{m.group(1).lstrip('/')}", "", cpfx + (tm.group(1) if tm else ""), ln)
             continue
@@ -193,19 +239,24 @@ def routes_rails(cp):
         if m := RE_RESOURCES.match(line):
             kind, name, rest = m.groups()
             mapping = RESOURCES_MAP if kind == "resources" else RESOURCE_MAP
+            # module: / controller: があってもパスは資源名のまま。実体だけ名前空間・別名に振り替える
+            mod, ctl = RE_MODULE.search(rest), RE_CTRL_OPT.search(rest)
+            ctrl = f"{cpfx}{mod.group(1)}/" if mod else cpfx
+            cname_here = ctl.group(1) if ctl else name
             base = f"{pp}/{name}"
             for act in only_except(rest, mapping):
                 verb, frag = mapping[act]
-                add(verb, base + frag, f"{name}#{act}", f"{cpfx}{name}#{act}", ln)
+                add(verb, base + frag, f"{name}#{act}", f"{ctrl}{cname_here}#{act}", ln)
             if line.endswith(" do"):  # ネストした resources → /name/:name_id を prefix に積む
-                stack.append((f"/{name}/:{singularize(name)}_id" if kind == "resources" else f"/{name}", ""))
+                stack.append((f"/{name}/:{singularize(name)}_id" if kind == "resources" else f"/{name}",
+                              f"{mod.group(1)}/" if mod else "", cname_here))
             continue
         # その他の do ブロック / end の対応を取る（constraints・concern 等は素通し）
         if line == "end":
             if stack:
                 stack.pop()
         elif re.search(r"\bdo\s*(\|[^|]*\|)?$", line):
-            stack.append(("", ""))
+            stack.append(("", "", ""))
     emit_routes(routes, "rails-routes.rb", "Rails routes.rb 静的パース")
 
 

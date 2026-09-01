@@ -11,6 +11,8 @@ theme:
     - content.code.copy
 plugins:
   - search
+hooks:
+  - hooks.py               # `[[slug]]` → [タイトル](相対パス.md) に展開（要 MkDocs 1.4+）
 markdown_extensions:
   - toc:
       permalink: true

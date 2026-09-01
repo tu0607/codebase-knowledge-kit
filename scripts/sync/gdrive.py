@@ -20,9 +20,9 @@ import pathlib
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))  # 共通ライブラリ(kb_manifest)は scripts/ 直下
-from kb_manifest import load_state, save_state, today, write_manifest
+from kb_manifest import load_state, pip_hint, save_state, today, write_manifest
 
-# Google Drive 連携に必要な依存（requirements.txt に内包。`pip install -r <kit>/scripts/requirements.txt`（<kit> = kb プラグインのルート））。
+# Google Drive 連携に必要な依存（requirements.txt に内包。導入コマンドは kb_manifest.pip_hint() が実パスで案内する）。
 # 未導入でも他機能に影響しないよう遅延判定する（未設定なら依存が無くても正常終了できるよう、
 # 依存チェックは設定チェックの後に行う）。
 try:
@@ -152,7 +152,7 @@ def load_drives():
     try:
         import yaml
     except ImportError:
-        sys.exit("PyYAML が必要です。`pip install -r <kit>/scripts/requirements.txt`（<kit> = kb プラグインのルート） を実行してください。")
+        sys.exit(f"PyYAML が必要です。`{pip_hint()}` を実行してください。")
     data = yaml.safe_load(CONFIG.read_text(encoding="utf-8")) or {}
     return ((data.get("gdrive") or {}).get("drives")) or []
 
@@ -164,7 +164,7 @@ def main():
         return
     if not _DEPS_OK:
         sys.exit("Google Drive 連携には依存が必要です。"
-                 "`pip install -r <kit>/scripts/requirements.txt`（<kit> = kb プラグインのルート） を実行してください。")
+                 f"`{pip_hint()}` を実行してください。")
     DEST.mkdir(parents=True, exist_ok=True)  # 設定があるときだけ raw/gdrive を作る
 
     # 増分同期の状態を読む。--full / 状態なし / 破損時は全再取得にフォールバック。

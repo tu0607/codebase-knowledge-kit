@@ -12,25 +12,33 @@ description: プロダクトのコードと構造スキャン結果（KB の raw
 **KB ディレクトリの決め方**（以下 `<KB>`）: 引数で指定されていればそれ。無ければ
 `bash "${CLAUDE_PLUGIN_ROOT}/scripts/kb_dirs.sh"` で検出し、1 つならそれ、複数（パターン B）ならユーザーに選んでもらう。
 `${CLAUDE_PLUGIN_ROOT}` はこのプラグインのルート（セッション開始時の `[kb] plugin root:` 行でも確認できる）。
-**着手前に必ず `${CLAUDE_PLUGIN_ROOT}/rules/schema.md`（規約の正本）と `<KB>/CLAUDE.local.md`（プロダクト固有。あれば優先）を読む。**
+**着手前に必ず `${CLAUDE_PLUGIN_ROOT}/rules/schema.md`（規約の正本）と `<KB>/CLAUDE.local.md`（プロダクト固有。あれば優先）を読む（同一セッションで既読なら再読は不要）。**
 
 ## 手順（schema.md の ingest 節に厳密に従う）
 
 まず `<KB>/wiki/log.md` の「現在地」節（無ければ追記ログ末尾）で前回の到達フェーズを
-確認し（`git diff --stat` 併用）、
+確認する（`wiki/` がコミット済みなら `git diff --stat` も併用。初回は KB 全体が untracked で
+diff が空になるため log.md だけが頼り）。
 `<KB>/raw/generated/_manifest.tsv` の `product` 行から**原典のパス**（`path` 列。ここのコードを読む）と
 **出典ベース URL**（`canonical_url` 列）を得る。
 **大規模コードは 1 回で終わらせず**、次を順に進める:
 
 - **フェーズ A: 依存関係マップ** — `overview-dependencies`（`deps.json`）を起点に、モジュール/クラス間の
   依存構造を `map-dependencies` ページにまとめる。**最初に必ず作る。** まだ詳細仕様は書かない。
+  **`deps.json` が生成されるとは限らない**（専用アダプタが無いスタック、判定だけで抽出を持たない
+  アダプタのどちらでも出ない）。`.stack` の値ではなく **`<KB>/raw/generated/` に実ファイルがあるか**で
+  判断すること。無ければ起点ページ無しで、`overview-structure` とコード（import/require/module 参照）を
+  直接読んで作る。
 - **フェーズ B: コンテキストマップ** — 依存構造から **DDD の境界づけられたコンテキスト**を抽出し
   `map-context` を作る。**同時に L1/L2 を整える**: `index.md` の「概要」節と
   「全体マップ」節（＝コンテキストマップの常時掲示）を同期し、L2 サブ索引 `contexts/<名>.md` を作る
   （小規模なら L2 省略可）。残りのスキャンを計画し、log に計画を残す。
 - **フェーズ C: コンテキスト単位の仕様化（複数回反復）** — 1 コンテキストずつコードを読み `summary` を作る。
-  並行して **`spec-url-catalog`（URL・各パラメータ一覧）** を育てる。`overview-routes` を起点に、
-  動的/カスタムルートや取りこぼしを**コードの挙動を読んで補完**する（FW で取れなくても全スキャンしてでも作る）。
+  並行して **`spec-url-catalog`（URL・各パラメータ一覧）** を育てる。`routes.json` の実ファイルがあれば
+  `overview-routes` を起点に、
+  動的/カスタムルートや取りこぼしを**コードの挙動を読んで補完**する（`routes.json` が無いスタックでも
+  全スキャンしてでも作る。URL を持たないリポジトリ（IaC 等）ではエンドポイントの代わりに
+  公開点—— DNS レコード・ジョブ・エントリポイント —— を一覧にする）。
 
 各ページ末尾に `## 出典` を置き、読んだコードへの blob リンクを必ず併記する
 （`- [path#L42](<canonical_url>/path#L42)`。書き方の正本は schema.md「出典の書き方」）。
@@ -38,7 +46,9 @@ description: プロダクトのコードと構造スキャン結果（KB の raw
 `wiki/log.md`（`YYYY-MM-DD [ingest] フェーズ/コンテキストと更新ページ`）を更新し、要点を 2〜3 行で報告する。
 
 ## 必須成果物（省略不可）
-- `spec-url-catalog` … URL 一覧・各パラメータ一覧
+- `spec-url-catalog` … URL 一覧・各パラメータ一覧。**HTTP ルートを持たないプロダクト**（IaC / CI / バッチ /
+  ライブラリ）では「公開点の一覧」（DNS・LB の入口 / ジョブのトリガ / 公開 API / 購読イベント）として書く
+  —— 薄い表で枠を埋めない。書き方の正本は schema.md「必須成果物」
 - `map-dependencies` … ソースコード依存関係マップ
 - `map-context` … コンテキストマップ（DDD 境界づけられたコンテキスト）
 

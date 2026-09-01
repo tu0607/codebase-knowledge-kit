@@ -76,7 +76,9 @@ def collect_context_pages(contexts, pages):
     for c in contexts:
         text = c.read_text(encoding="utf-8")
         slugs = set(re.findall(r"\[\[([\w-]+)\]\]", text))
-        slugs |= set(re.findall(r"\(pages/([\w-]+?)(?:\.md|/)?\)", text))
+        # contexts/*.md からは `(../pages/slug.md)` と相対で張るので接頭辞を許す
+        # （同じ照合が kb_health.check_unlisted にもある。変えるときは両方）
+        slugs |= set(re.findall(r"\([./]*pages/([\w-]+?)(?:\.md|/)?\)", text))
         members = [p for p in pages if p.stem in slugs]
         by_ctx[c.stem] = members
         assigned |= {p.stem for p in members}

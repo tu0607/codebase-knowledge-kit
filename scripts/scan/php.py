@@ -116,7 +116,10 @@ def routes_zend():
         ctrl_name = cls.group(1) if cls else f.stem.replace("Controller", "")
         parts = list(f.relative_to(croot).parts)
         parts[-1] = parts[-1][:-len("Controller.php")]
-        ctrl_path = "/".join(dashize(p) for p in parts if p)
+        # ZF1 のディスパッチャはサブディレクトリを **アンダースコア** で表す（既定のパス区切りが `_`）。
+        # Foo/BarController.php → class Foo_BarController → /foo_bar。
+        # スラッシュ区切りで到達できるのはモジュール登録されたディレクトリだけ（下の prefix が担当）。
+        ctrl_path = "_".join(dashize(p) for p in parts if p)
         prefix = f"/{module}" if module else ""
         for action, body, start in extract_methods(text, r"[A-Za-z0-9_]+Action"):
             act = action[:-len("Action")]

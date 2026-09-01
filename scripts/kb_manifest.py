@@ -42,6 +42,11 @@ HEADER = "# " + "\t".join(COLUMNS) + "  （出典は canonical_url。kind=code �
 STATE_FILE = ".state.json"
 
 
+def pip_hint():
+    """依存の導入コマンド。`<kit>` をこのキットの実パスに展開して返す（そのまま貼れるように）。"""
+    return f'pip install -r "{pathlib.Path(__file__).resolve().parent / "requirements.txt"}"'
+
+
 def today():
     return datetime.date.today().isoformat()
 

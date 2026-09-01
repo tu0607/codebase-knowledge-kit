@@ -11,7 +11,7 @@ karpathy の [llm-wiki](https://gist.github.com/karpathy/442a6bf555914893e9891c1
 | 部品 | 中身 | 更新のされ方 |
 |---|---|---|
 | **Claude Code プラグイン `kb`**（このリポジトリ） | スキル（`/kb:init` `/kb:sync` `/kb:ingest` `/kb:query` `/kb:lint`）・規約（`rules/schema.md`）・スキャン/同期スクリプト・CI 本体（reusable workflow） | `/plugin` で更新。利用側リポジトリにはコピーされない |
-| **KB ディレクトリ**（利用側リポジトリに置く） | `config.yml` / `CLAUDE.local.md` / `mkdocs.yml` / `wiki/`（生成物）/ `raw/`（ローカル限定） | プロダクト所有。プラグイン更新で上書きされない |
+| **KB ディレクトリ**（利用側リポジトリに置く） | `config.yml` / `CLAUDE.local.md` / `mkdocs.yml` / `hooks.py` / `wiki/`（生成物）/ `raw/`（ローカル限定） | プロダクト所有。プラグイン更新で上書きされない |
 
 KB ディレクトリの置き方は 2 パターンから選ぶ。
 

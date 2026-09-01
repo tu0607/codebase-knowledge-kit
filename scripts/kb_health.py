@@ -116,7 +116,9 @@ def check_unlisted():
         indexes += sorted(CONTEXTS.glob("*.md"))
     joined = "\n".join(p.read_text(encoding="utf-8") for p in indexes if p.exists())
     listed = set(re.findall(r"\[\[([\w-]+)\]\]", joined))
-    listed |= set(re.findall(r"\(pages/([\w-]+?)(?:\.md|/)?\)", joined))
+    # contexts/*.md からは `(../pages/slug.md)` と相対で張るので接頭辞を許す
+    # （同じ照合が gen_llms_txt.collect_context_pages にもある。変えるときは両方）
+    listed |= set(re.findall(r"\([./]*pages/([\w-]+?)(?:\.md|/)?\)", joined))
     return [p.stem for p in pages if p.stem not in listed]
 
 

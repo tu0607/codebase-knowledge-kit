@@ -10,7 +10,7 @@ description: 仕様 Wiki の健全性チェック。矛盾・孤立ページ・�
 **KB ディレクトリの決め方**（以下 `<KB>`）: 引数で指定されていればそれ。無ければ
 `bash "${CLAUDE_PLUGIN_ROOT}/scripts/kb_dirs.sh"` で検出し、1 つならそれ、複数（パターン B）ならユーザーに選んでもらう。
 `${CLAUDE_PLUGIN_ROOT}` はこのプラグインのルート（セッション開始時の `[kb] plugin root:` 行でも確認できる）。
-**着手前に必ず `${CLAUDE_PLUGIN_ROOT}/rules/schema.md`（規約の正本）と `<KB>/CLAUDE.local.md`（プロダクト固有。あれば優先）を読む。**
+**着手前に必ず `${CLAUDE_PLUGIN_ROOT}/rules/schema.md`（規約の正本）と `<KB>/CLAUDE.local.md`（プロダクト固有。あれば優先）を読む（同一セッションで既読なら再読は不要）。**
 
 ## 手順
 
@@ -34,7 +34,7 @@ description: 仕様 Wiki の健全性チェック。矛盾・孤立ページ・�
    `wiki/log-archive.md` へ移す（archive は追記のみ）。
 4. 判断を要するもの（矛盾の解消方針）はユーザーに提示して確認する。
 5. `wiki/log.md` に `YYYY-MM-DD [lint] 検出と対応` を追記する。
-6. 修正内容を要約し、承認を得てコミットする。
+6. 修正内容を要約して報告する。**このスキルはコミットしない**（差分はユーザーが確認して通常の git で行う）。
 
 ## 注意
 - **プロダクトのコード・`raw/`・構造ページ `overview-*` は変更しない。** 修正対象は LLM 生成の仕様ページのみ。

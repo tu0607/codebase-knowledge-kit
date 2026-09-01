@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Terraform 判定: *.tf がある（.terraform/ 配下のダウンロード済みモジュールは除く）
+[ -n "$(find "$1" -name '.terraform' -prune -o -name '*.tf' -print -quit 2>/dev/null)" ]

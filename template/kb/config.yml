@@ -47,17 +47,30 @@ scan:
     - sinatra
     - ruby         # 汎用 Ruby（Gemfile / Rakefile / gemspec）フォールバック
     # その他
+    #  terraform は node より上（node は判定のみで抽出が無いため、両方該当する repo では
+    #  terraform を採る）。逆に php / ruby フォールバックより下に置き、terraform/ を同居させた
+    #  アプリの repo でアプリ側のアダプタが負けないようにする。
+    - terraform    # *.tf（module 依存エッジ / state 一覧 / Route53 レコード）
     - node         # 判定のみ（専用抽出なし）
   # スキャン対象のルート（リポジトリルートからの相対。既定はリポジトリ全体）。
   root: "."
-  # スキャンから除外するディレクトリ（生成物・キャッシュ・KnowledgeBase 自身のみ）。
+  # スキャンから除外するディレクトリ（**ディレクトリ名**で一致。`products/core` のようなパスは書けない）。
+  #  - この KB ディレクトリ自身は名前を問わず自動で除外される（パターン B で名前を変えても効く）。
+  #  - `.github` は既定でスキャンする（workflow がデプロイ手順そのものになる repo があるため）。
+  #    不要なら下のコメントを外す。
   exclude:
-    - knowledgebase
     - .git
     - .venv
+    # - .github
+  # 既定の除外（生成物・キャッシュ・エディタ設定）を**打ち消す**名前。exclude より後に効く。
+  # 例: .claude/ のスキル・フックを仕様として読ませたい → include: [".claude"]
+  include: []
   # 依存ライブラリ扱いのディレクトリ。git で編集有無を判定し、
   # 改変の可能性があれば（確認できない場合も含め）スキャン対象に残す。
   # 本当に未改変だと確信できる依存だけ上の exclude に明示して外すこと。
+  #  - ここに挙げたディレクトリは、要注意マーカーの集計で「依存ライブラリ」に分類される。
+  #  - `library/` を自社コードの置き場にしている構成（PHP の一部）では、この行から外すと
+  #    自社コードとして集計される。入れ子パス（application/vendor 等）も書ける。
   dependency_dirs:
     - vendor
     - library

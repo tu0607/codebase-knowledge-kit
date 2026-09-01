@@ -4,7 +4,8 @@
 プロダクトのコードを機械的に走査し、raw/generated/structure.json に出力する:
   - directories : 上位ディレクトリと配下ファイル数（規模の地図）
   - languages   : 拡張子別のファイル数・行数（言語比率）
-  - markers     : TODO / FIXME / HACK / @deprecated の出現数（魔境度の目安）
+  - markers     : TODO / FIXME / HACK / XXX / @deprecated の出現数（魔境度の目安）。
+                  自社コード / 依存ライブラリ / テストの内訳つき（合計値だけだと実態を読み違えるため）
   - largest     : 行数の多いファイル上位（読む優先度の手がかり）
   - dependency_status : 依存ディレクトリ（vendor / library 等）が**編集されているか**の git 判定。
       編集の可能性があるものはスキャン対象に含める（除外しない）。
@@ -13,25 +14,33 @@
   - library/ … 既定でスキャン（追跡され、改変が記録されている前提）。除外しない。
   - vendor/  … git で編集有無を確認。確証が持てない（gitignore 等）場合も精査対象に含める。
   本当に未改変だと確信できる依存だけ config.yml の scan.exclude に明示して外す。
+  逆に既定の除外（DEFAULT_EXCLUDE）を打ち消したいときは config.yml の scan.include に名前を並べる。
 
 依存なし（標準ライブラリのみ）。使い方: python3 scripts/scan/generic.py <product-root>
 """
 import json
 import os
 import pathlib
+import re
 import subprocess
 import sys
 
 ROOT = pathlib.Path(sys.argv[1]).resolve()
 OUT = pathlib.Path("raw/generated/structure.json")
 
-# 常に除外する生成物・キャッシュ・ツール（依存ライブラリは含めない＝scan する）
+# 常に除外する生成物・キャッシュ・エディタ設定（依存ライブラリは含めない＝scan する）。
+# .github は**除外しない**: CI/CD の workflow はデプロイ手順そのもので、GitOps / IaC リポジトリでは
+# 中核ロジックが .github/workflows/ にしかない。不要なら config.yml の scan.exclude に書く。
 DEFAULT_EXCLUDE = {
     "knowledgebase", ".git", "node_modules", "dist", "build", ".venv",
-    "__pycache__", ".idea", ".vscode", ".claude", ".github", ".devcontainer",
+    "__pycache__", ".idea", ".vscode", ".claude", ".devcontainer",
+    ".terraform",  # terraform init が落としてくる remote module の実体（原典ではない）
     "caches", "caches_ux", "temp_files",  # 生成キャッシュ
 }
-# 「編集されているか確認 → 可能性があればスキャン」する依存ディレクトリ
+# 「編集されているか確認 → 可能性があればスキャン」する依存ディレクトリ。
+# 除外はしない（改変の可能性があるため）。マーカー集計では dependency に分類される。
+# 注意: `library/` を自社コードの置き場にしている構成（php アダプタの code_dirs はそう扱う）では、
+# config.yml の scan.dependency_dirs から外すと own として集計される。
 DEP_DIRS = ["vendor", "library"]
 # 行数集計から外すノイズ（自動生成・ロック・ミニファイ）
 SKIP_FILES = {"composer.lock", "package-lock.json", "yarn.lock", "pnpm-lock.yaml"}
@@ -54,10 +63,17 @@ CODE_EXT = {
     # シェル / インフラ
     ".sh", ".bash", ".zsh", ".ps1", ".bat", ".cmd",
     # データ / スキーマ / 設定（コードに準ずるもの）
-    ".sql", ".graphql", ".gql", ".proto", ".tf", ".yml", ".yaml", ".toml",
+    ".sql", ".graphql", ".gql", ".proto", ".tf", ".tfvars", ".hcl",
+    ".jsonnet", ".libsonnet", ".yml", ".yaml", ".toml",
     ".json", ".xml", ".gradle",
 }
 MARKERS = ("TODO", "FIXME", "HACK", "XXX", "@deprecated")
+# 語境界で数える。単純な部分文字列だと、識別子や文字列リテラルの一部を警告として拾ってしまう。
+# 先頭が @ のマーカーだけ直前の @ も禁じる（他は `@TODO` のような docblock 表記を数えたい）
+MARKER_RE = {m: re.compile((r"(?<![\w@])" if m.startswith("@") else r"(?<!\w)") + re.escape(m) + r"\b")
+             for m in MARKERS}
+# 内訳の区分。テストは置き場（ディレクトリ）だけで判定する（命名規約は言語ごとにばらつくため）
+RE_TEST_DIR = re.compile(r"(^|/)(tests?|specs?)/", re.I)
 
 
 def git(*args):
@@ -76,11 +92,25 @@ def load_config():
         scan = data.get("scan") or {}
         for d in scan.get("exclude") or []:
             ex.add(str(d).strip().strip("/"))
+        for d in scan.get("include") or []:  # DEFAULT_EXCLUDE の打ち消し（例: .claude を仕様として読む）
+            ex.discard(str(d).strip().strip("/"))
         if scan.get("dependency_dirs"):
             dep = [str(d).strip().strip("/") for d in scan["dependency_dirs"]]
     except Exception:
         pass
     return ex, dep
+
+
+def kb_rel_dir():
+    """原典の中に KB ディレクトリが同居しているとき（パターン A）の相対パス。別リポジトリなら None。
+
+    **前提: cwd が KB ディレクトリであること**（scan.sh が cd してから呼ぶ。単体で叩くときは
+    KB ディレクトリから実行する）。cwd が別の場所だと自己除外が効かない。
+    名前ではなくパスで判定する。除外リストは「ディレクトリ名」照合なので、KB 名を足すと
+    同名の製品ディレクトリまで丸ごと消えてしまう。
+    """
+    kb = pathlib.Path.cwd().resolve()
+    return kb.relative_to(ROOT).as_posix() if kb != ROOT and kb.is_relative_to(ROOT) else None
 
 
 def classify_deps(dep_dirs):
@@ -119,9 +149,17 @@ def main():
         if not r["included_in_scan"]:
             excludes.add(r["dir"])
 
+    kb_rel = kb_rel_dir()
     dir_counts, lang = {}, {}
-    marker_counts = {m: 0 for m in MARKERS}
+    # マーカーは合計だけでなく own / dependency / test の内訳も持つ（依存側の @deprecated に埋もれさせない）
+    marker_counts = {m: {"own": 0, "dependency": 0, "test": 0} for m in MARKERS}
     file_lines, total_files = [], 0
+
+    def bucket(rel):
+        # dependency_dirs は入れ子パス（application/vendor 等）も書けるので前方一致で見る
+        if any(rel == d or rel.startswith(d + "/") for d in dep_dirs):
+            return "dependency"
+        return "test" if RE_TEST_DIR.search(rel) else "own"
 
     for dirpath, dirnames, filenames in os.walk(ROOT):
         rel_dir = pathlib.Path(dirpath).relative_to(ROOT)
@@ -129,8 +167,13 @@ def main():
         dirnames[:] = [d for d in dirnames if d not in excludes]
         if any(part in excludes for part in parts):
             continue
+        if kb_rel and rel_dir.as_posix() == kb_rel:  # KB ディレクトリ自身（配下ごと）は数えない
+            dirnames[:] = []
+            continue
         top = parts[0] if parts else "."
         for fn in filenames:
+            if fn == ".git":  # submodule ルートの .git は「ファイル」なので dirnames では落ちない
+                continue
             p = pathlib.Path(dirpath) / fn
             rel = p.relative_to(ROOT).as_posix()
             ext = "".join(p.suffixes[-2:]) if fn.endswith(".blade.php") else p.suffix.lower()
@@ -148,9 +191,10 @@ def main():
                 e["files"] += 1
                 e["lines"] += lines
                 file_lines.append((rel, lines))
+                b = bucket(rel)
                 for m in MARKERS:
                     if m in text:
-                        marker_counts[m] += text.count(m)
+                        marker_counts[m][b] += len(MARKER_RE[m].findall(text))
 
     result = {
         "root": ROOT.name,
@@ -158,7 +202,8 @@ def main():
         "total_code_lines": sum(v["lines"] for v in lang.values()),
         "directories": sorted(({"dir": k, "files": v} for k, v in dir_counts.items()), key=lambda x: -x["files"]),
         "languages": sorted(({"ext": k, **v} for k, v in lang.items()), key=lambda x: -x["lines"]),
-        "markers": [{"marker": m, "count": c} for m, c in marker_counts.items() if c],
+        "markers": [{"marker": m, "count": sum(c.values()), **c}
+                    for m, c in marker_counts.items() if sum(c.values())],
         "largest_files": [{"file": f, "lines": n} for f, n in sorted(file_lines, key=lambda x: -x[1])[:30]],
         "dependency_status": dep_report,
     }

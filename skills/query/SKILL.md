@@ -10,7 +10,7 @@ description: 仕様 Wiki に質問して回答する。KB の wiki/index.md か�
 **KB ディレクトリの決め方**（以下 `<KB>`）: 引数で指定されていればそれ。無ければ
 `bash "${CLAUDE_PLUGIN_ROOT}/scripts/kb_dirs.sh"` で検出し、1 つならそれ、複数（パターン B）ならユーザーに選んでもらう。
 `${CLAUDE_PLUGIN_ROOT}` はこのプラグインのルート（セッション開始時の `[kb] plugin root:` 行でも確認できる）。
-**着手前に必ず `${CLAUDE_PLUGIN_ROOT}/rules/schema.md`（規約の正本）と `<KB>/CLAUDE.local.md`（プロダクト固有。あれば優先）を読む。**
+**着手前に必ず `${CLAUDE_PLUGIN_ROOT}/rules/schema.md`（規約の正本）と `<KB>/CLAUDE.local.md`（プロダクト固有。あれば優先）を読む（同一セッションで既読なら再読は不要）。**
 
 ## 手順
 
@@ -24,7 +24,7 @@ description: 仕様 Wiki に質問して回答する。KB の wiki/index.md か�
    出典はツール結果の permalink / URL を貼る（schema.md「出典の書き方」のライブ参照由来）。
 4. 回答後、**再利用価値が高い**と判断したら新規ページを `<KB>/wiki/pages/` に保存し、
    `wiki/index.md` と `wiki/log.md`（`YYYY-MM-DD [query] ...`）を更新する。
-   - ページ化するか迷う場合はユーザーに確認する。コミットを伴う場合は承認を得る。
+   - ページ化するか迷う場合はユーザーに確認する。**このスキルはコミットしない**（ユーザーが行う）。
 
 ## 注意
 - Wiki にもコードにも根拠が無い事柄は、断定せず gap として log に記録する。

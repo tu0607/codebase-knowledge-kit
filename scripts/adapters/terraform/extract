@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Terraform 高速抽出（cwd = KB ディレクトリ）: module 依存 / state 一覧 / Route53 レコード
+exec python3 "$(dirname "$0")/../../scan/terraform.py" "$1"
