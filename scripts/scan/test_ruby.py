@@ -89,6 +89,34 @@ assert got[("GET", "/legacy/old")] == "legacy#old", got
 # do はブロック開始としてだけ解釈する（値に含まれる "do" に食いつかない）
 assert got[("GET", "/do-it/run")] == "jobs#run", got
 
+# ---- 折り返された resources 宣言 / %w 形式の only:・except: ----
+WRAPPED = """Rails.application.routes.draw do
+  resources :a, only: %w[index show]
+  resources :b, except: %w[destroy]
+  resources :c,
+            only: [:index] do
+    collection do
+      get 'search'
+    end
+  end
+end
+"""
+
+got = parse(WRAPPED)
+
+
+def under(prefix):
+    return {(m, u) for m, u in got if u == prefix or u.startswith(prefix + "/")}
+
+
+assert under("/a") == {("GET", "/a"), ("GET", "/a/:id")}, under("/a")          # only: %w[index show]
+assert ("DELETE", "/b/:id") not in got and len(under("/b")) == 6, under("/b")  # except: %w[destroy]
+# 折り返した resources でも only: が効き、ブロックの入れ子（collection）も保たれる
+assert under("/c") == {("GET", "/c"), ("GET", "/c/search")}, under("/c")
+assert got[("GET", "/c/search")] == "c#search", got
+assert ("GET", "/search") not in got, got   # 親のパスを落とさない
+
+
 # ---- collection 内にネストした resources / resources 行の module:・controller: ----
 NESTED = """Rails.application.routes.draw do
   resources :apps, only: [:index] do

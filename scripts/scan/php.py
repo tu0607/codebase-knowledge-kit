@@ -69,12 +69,24 @@ def body_params(body):
     return sorted({p for pat in PARAM_PATTERNS for p in pat.findall(body)})
 
 
+# 直前が「修飾子だけ」で private/protected に届く場合のみ非 public とみなす。
+# 単に `// protected …` とコメントに書いてあるだけの public メソッドを巻き込まないため。
+RE_NONPUBLIC = re.compile(r"\b(?:private|protected)\s+(?:(?:static|final|abstract)\s+)*$")
+
+
 def extract_methods(text, name_re):
-    """name_re にマッチする function の (name, body, start_idx) を返す。body は次の function までの素朴な範囲。"""
+    """name_re にマッチする **public な** function の (name, body, start_idx) を返す。
+
+    body は次の function までの素朴な範囲（可視性で除外しても範囲は詰めない）。
+    private / protected はどのフレームワークでも URL からは呼べないので、
+    ルート候補から落とす。
+    """
     hits = list(re.finditer(rf"function\s+({name_re})\s*\(", text))
     res = []
     for i, m in enumerate(hits):
         end = hits[i + 1].start() if i + 1 < len(hits) else len(text)
+        if RE_NONPUBLIC.search(text[max(0, m.start() - 40):m.start()]):
+            continue
         res.append((m.group(1), text[m.end():end], m.start()))
     return res
 
@@ -112,8 +124,13 @@ def routes_zend():
     for module, croot, f in zf1_controllers():
         rel = f.relative_to(ROOT).as_posix()
         text = read(f)
-        cls = re.search(r"class\s+([A-Za-z0-9_]+)Controller\b", text)
-        ctrl_name = cls.group(1) if cls else f.stem.replace("Controller", "")
+        cls = re.search(r"\b(abstract\s+)?class\s+([A-Za-z0-9_]+)Controller\b", text)
+        if cls and cls.group(1):
+            # 抽象クラスはディスパッチ対象にならない（URL を持つのは継承した実体クラス）。
+            # ponytail: 継承は解決しない。基底クラスでしか定義していないアクションは
+            # 実体クラス側の URL としても出ない（誤った URL を出すよりは出さない方を採る）。
+            continue
+        ctrl_name = cls.group(2) if cls else f.stem.replace("Controller", "")
         parts = list(f.relative_to(croot).parts)
         parts[-1] = parts[-1][:-len("Controller.php")]
         # ZF1 のディスパッチャはサブディレクトリを **アンダースコア** で表す（既定のパス区切りが `_`）。

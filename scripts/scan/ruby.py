@@ -89,12 +89,35 @@ def strip_comment(raw):
 
 
 def sym_list(rest, key):
-    """`key: %i[a b]` / `[:a, :b]` / `:a` のシンボル名リスト。key 自体が無ければ None。
+    """`key: %i[a b]` / `%w[a b]` / `[:a, :b]` / `:a` のシンボル名リスト。key 自体が無ければ None。
 
     空配列（`only: []`）は「マッチしたが要素ゼロ」なので [] を返す（None と区別する）。
     """
-    m = re.search(rf"\b{key}:\s*(?:%i\[([^\]]*)\]|\[([^\]]*)\]|:(\w+))", rest)
+    m = re.search(rf"\b{key}:\s*(?:%[iIwW][\[(]([^\])]*)[\])]|\[([^\]]*)\]|:(\w+))", rest)
     return re.findall(r"\w+", "".join(g or "" for g in m.groups())) if m else None
+
+
+def logical_lines(text):
+    """コメントを落とし、折り返された DSL 行を 1 行に畳んで (開始行番号, 行) を返す。
+
+    `resources :x,` のように行末が `,` で続く書き方は珍しくない。行単位で読むと
+    only:/except: を取りこぼすうえ、末尾の `do` も見えずブロックの入れ子が崩れる。
+
+    ponytail: 継続の判定は行末の `,` だけ。`only: [` で改行して配列を複数行に開く書き方は
+    畳まない（括弧の対応まで数えると、文字列中の括弧で行を飲み込み続ける危険がある）。
+    """
+    buf, start = "", 0
+    for ln, raw in enumerate(text.splitlines(), 1):
+        line = strip_comment(raw).strip()
+        if not line:
+            continue
+        buf, start = (buf + " " + line, start) if buf else (line, ln)
+        if buf.endswith(","):
+            continue
+        yield start, buf
+        buf = ""
+    if buf:
+        yield start, buf
 
 
 def only_except(rest, mapping):
@@ -183,10 +206,7 @@ def routes_rails(cp):
         routes.append(route(method, uri or "/", name, action, params,
                             pfile or f"{rel}#L{ln}"))
 
-    for ln, raw in enumerate(text.splitlines(), 1):
-        line = strip_comment(raw).strip()
-        if not line:
-            continue
+    for ln, line in logical_lines(text):
         pp, cpfx, cname = prefixes()
         if m := RE_NS.match(line):
             mod = RE_MODULE.search(m.group(2))  # namespace は module: があればそちらを名前空間にする

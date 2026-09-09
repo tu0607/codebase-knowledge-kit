@@ -14,7 +14,10 @@ CTRL = d / "prod" / "application" / "controllers"
     "<?php\nclass Api_V1_ItemController {\n  public function indexAction() {}\n"
     "  public function uploadAction() {}\n}\n", encoding="utf-8")
 (CTRL / "PlainController.php").write_text(
-    "<?php\nclass PlainController {\n  public function ndlAction() {}\n}\n", encoding="utf-8")
+    "<?php\nclass PlainController {\n  public function ndlAction() {}\n"
+    "  private function secretAction() {}\n  protected function _helperAction() {}\n}\n", encoding="utf-8")
+(CTRL / "Api" / "BaseController.php").write_text(   # 抽象クラス＝ディスパッチ対象外
+    "<?php\nabstract class Api_BaseController {\n  public function indexAction() {}\n}\n", encoding="utf-8")
 (CTRL / "Foo" / "Bar" / "MyListController.php").write_text(
     "<?php\nclass Foo_Bar_MyListController {\n  public function addItemAction() {}\n}\n", encoding="utf-8")
 (d / "prod" / "application" / "modules" / "admin" / "controllers" / "Foo" / "BarController.php").write_text(
@@ -38,6 +41,9 @@ assert "/api/v1/item/upload" not in got, got
 assert got["/foo_bar_my-list/add-item"] == "Foo_Bar_MyListController::addItemAction", got
 # サブディレクトリなしは従来どおり
 assert got["/plain/ndl"] == "PlainController::ndlAction", got
+# 抽象クラスは URL を持たない（実体は継承先）。private / protected も URL からは呼べない
+assert "/api_base" not in got, got
+assert not [u for u in got if "secret" in u or "helper" in u], got
 # モジュール配下はモジュール名だけスラッシュ区切り（別分岐が担当）
 assert got["/admin/foo_bar"] == "Admin_Foo_BarController::indexAction", got
 print("ok")

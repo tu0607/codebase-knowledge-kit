@@ -1,3 +1,7 @@
 #!/usr/bin/env bash
 # Laravel 高速抽出（cwd = KB ディレクトリ）: ルート一覧・依存エッジを raw/generated/ へ
-exec bash "$(dirname "$0")/../../scan/laravel.sh" "$1"
+# ルートは Laravel 専用（artisan / routes/*.php）、依存エッジは PHP 共通のスキャナが出す。
+# set -e が無いと前段の失敗が後段の exit 0 に隠れ、structure.sh の警告も出ない。
+set -e
+bash "$(dirname "$0")/../../scan/laravel.sh" "$1"
+exec python3 "$(dirname "$0")/../../scan/php.py" "$1" laravel

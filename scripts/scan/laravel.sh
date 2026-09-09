@@ -4,11 +4,13 @@
 #   2. 失敗時は routes/*.php を静的解析（DB/環境が無くても動くフォールバック）
 #
 #   bash scripts/scan/laravel.sh <product-root>
+#
+# 出力先は **cwd 相対**（アダプタ規約: cwd = KB ディレクトリ。scan.sh が cd してから呼ぶ）。
+# スクリプト自身の位置から組み立てないこと —— それはキットの置き場であって KB ではない。
 set -euo pipefail
 
 ROOT="${1:?usage: scan/laravel.sh <product-root>}"
-KB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/.." && pwd)"
-OUT="$KB_DIR/raw/generated/routes.json"
+OUT="raw/generated/routes.json"
 RAW_ART="$(mktemp)"
 trap 'rm -f "$RAW_ART"' EXIT
 
@@ -19,6 +21,7 @@ if command -v php >/dev/null 2>&1; then
   fi
 fi
 echo "   routes: mode=$mode"
+if [ "$mode" = static ]; then echo "   注意: 静的フォールバックは Route::group/prefix・resource/apiResource・チェーン記法（->group / ->middleware）を展開できません。正確な一覧は artisan が動く環境で再スキャンするか ingest で補完してください" >&2; fi
 
 ARTISAN_JSON="$RAW_ART" ROOT="$ROOT" MODE="$mode" OUT="$OUT" python3 <<'PY'
 import json, os, re, pathlib
